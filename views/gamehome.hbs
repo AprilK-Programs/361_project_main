@@ -14,9 +14,13 @@
       </div>
     {{/if}}
 <h1>Shop Home</h1>
+<img src="{{character.image}}" alt="{{character.name}}">
 <p>Welcome {{character.name}}</p>
 <p>Current Gold: {{character.gold}}</p>
 <p>Current Health: {{character.health}}</p>
+<p>Inventory:</p>
+{{!pre keeps formatting for p}}
+<pre>{{returnedInv}}</pre>
 <form id='explore' method ='POST' action ='/gamehome/explore'> 
             <button type='submit' onclick="return confirm('Oh no! You encountered some zombies! Fight for loot or flee?')">
                 Explore

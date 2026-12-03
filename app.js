@@ -3,6 +3,7 @@
 // Express
 const express = require('express');
 const app = express();
+const zmq = require('zeromq');
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static('public'));
@@ -22,34 +23,54 @@ app.engine('.hbs', engine({ extname: '.hbs' ,
 app.set('view engine', '.hbs'); 
 
 // Active character object
-let currentCharacter = {name: 'Dan', gender:'male', gold: 200, health: 100};
+let currentCharacter = {name: 'Dan', gender:'male', gold: 200, health: 100, inventory: [], image:"/images/man.png"}
+
+// Port Client to Server Helper function
 // ########################################
 // ########## ROUTE HANDLERS
 
 // READ ROUTES
 // Render the home.hbs file
 app.get('/', async function (req, res) {
+    const socket = new zmq.Request({ receiveTimeout: 3000, sendTimeout: 3000 });
     try {
-        res.render('home'); 
+        socket.connect("tcp://127.0.0.1:5557");
+        await socket.send(JSON.stringify("get_quote"));
+        const [quoteData] = await socket.receive();
+        const pop_up = quoteData.toString();
+        res.render('home',{pop_up: pop_up}); 
     } catch (error) {
         console.error('Error rendering page:', error);
         // Send a generic error message to the browser
         res.status(500).send('An error occurred while rendering the page.');
+    } finally{
+        socket.close();
     }
 });
 // Render the gamehome.hbs file
 app.get('/gamehome', async function (req, res) {
+    const socket = new zmq.Request({ receiveTimeout: 3000, sendTimeout: 3000 });
     try {
+        socket.connect("tcp://127.0.0.1:5556");
+        const data = JSON.stringify({
+            inventory: currentCharacter.inventory});
+        await socket.send(data);
+        const [invData] = await socket.receive();
+        //print("Client attempting to connect to server..."),
+        const returnedInv = invData.toString()|| Null;
         // if rerouted after action button give success or fail popup else null
         const pop_up = req.query.msg || null;
         res.render('gamehome', {
             character: currentCharacter, 
-            pop_up: pop_up
+            pop_up: pop_up,
+            returnedInv:returnedInv
         }); 
     } catch (error) {
         console.error('Error rendering page:', error);
         // Send a generic error message to the browser
         res.status(500).send('An error occurred while rendering the page.');
+    } finally{
+        socket.close();
     }
 });
 // Render the store.hbs file
@@ -113,16 +134,29 @@ app.post('/gamehome/continue', async function (req, res) {
 });
 // explore and sell interactions
 app.post('/gamehome/explore', async function (req, res) {
+    const socket = new zmq.Request({ receiveTimeout: 3000, sendTimeout: 3000 });
     try {
-        // currently auto fight and lose 10 hp
-        const injuryCost = 10;
-        currentCharacter.health -= injuryCost;
-        const result_message = encodeURIComponent("You lost 10 hp, but gained new items!");
-        res.redirect(`/gamehome?msg=${result_message}`); 
+        socket.connect("tcp://127.0.0.1:5559");
+        const data = JSON.stringify({
+            gold: currentCharacter.gold,
+            health: currentCharacter.health,
+            inventory: currentCharacter.inventory});
+        await socket.send(data);
+        const [eventData] = await socket.receive();
+        //print("Client attempting to connect to server..."),
+        const returnedEvent = JSON.parse(eventData.toString());
+        // update character based on event results
+        currentCharacter.gold = returnedEvent.gold;
+        currentCharacter.health = returnedEvent.health;
+        currentCharacter.inventory = returnedEvent.inventory||[];
+        const resultMessage = encodeURIComponent(returnedEvent.script)
+        res.redirect(`/gamehome?msg=${resultMessage}`);
     } catch (error) {
         console.error('Error rendering page:', error);
         // Send a generic error message to the browser
         res.status(500).send('An error occurred while rendering the page.');
+    } finally {
+        socket.close();
     }
 });
 app.post('/gamehome/sell', async function (req, res) {
@@ -140,13 +174,24 @@ app.post('/gamehome/sell', async function (req, res) {
 });
 // create new charatcer
 app.post('/create/character', async function (req, res) {
+    const socket = new zmq.Request({ receiveTimeout: 3000, sendTimeout: 3000 });
     try {
         const {name,gender} = req.body;
+        socket.connect("tcp://127.0.0.1:5558");
+        const data = JSON.stringify({
+            gender});
+        await socket.send(data);
+        const [imgData] = await socket.receive();
+        //print("Client attempting to connect to server..."),
+        const returnedImgPath = imgData.toString();
+
         currentCharacter ={
             name: name,
             gender: gender,
             gold: 200,
-            health: 100
+            health: 100,
+            inventory: [],
+            image: returnedImgPath
         };
         console.log("Name and Gender now:", {name,gender});
         res.redirect('/gamehome'); 
@@ -154,8 +199,10 @@ app.post('/create/character', async function (req, res) {
         console.error('Error rendering page:', error);
         // Send a generic error message to the browser
         res.status(500).send('An error occurred while rendering the page.');
+    }finally {
+        socket.close();
     }
-});
+    });
 // ########################################
 // ########## LISTENER
 

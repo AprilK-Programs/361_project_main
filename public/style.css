@@ -37,9 +37,13 @@ legend{
 label{
     color: white;
 }
-p {
+p, pre, ul, li {
     color:white;
 }
 .popupDiv{
     color: white;
+}
+img {
+    border-radius:50%;
+    width: 200px;
 }

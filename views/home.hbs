@@ -3,7 +3,12 @@
         <a href="/">Home</a>
         <a href="/help">Help</a>
 </nav>
-<div class = "centerDiv">
+<div class ="centerDiv">
+    {{#if pop_up}}
+      <div class="popupDiv" >
+      {{pop_up}}
+      </div>
+    {{/if}}
     <h1>Zombie Shop Simulator</h1>
     <h2>Select New Game or Continue Game to begin:</h2>
     
